@@ -57,31 +57,9 @@ footer{margin-top:40px;color:var(--mute);font-size:13px}
     실행하면 확인 없이 열린 프로그램을 종료하고 파일을 삭제합니다. 저장하지 않은 작업과 삭제된 파일은 되돌릴 수 없습니다. 개인 PC에서는 실행하지 마세요.
   </div>
 
-  <h2>사용법</h2>
-  <ol>
-    <li>크롬에서 "안전하지 않은 파일" 경고가 뜨면 <b>유지</b>(또는 ⋯ → 유지)를 누릅니다. 받은 파일을 우클릭 → <b>속성</b> → 아래쪽 <b>"차단 해제"</b> 체크 → 확인<br>
-      <span class="sub" style="color:var(--mute);font-size:14px">V3·Windows의 "외부 실행파일" 경고를 줄여 줍니다.</span></li>
-    <li><code>AutoCleanup.bat</code>을 바탕화면에 둡니다.</li>
-    <li>크롬에서 제미나이에 로그인된 상태로 <code>AutoCleanup.bat</code>을 더블클릭합니다.</li>
-    <li>제미나이 정리 중(1~2분)에는 <b>마우스와 키보드를 만지지 마세요.</b></li>
-    <li>끝나면 창이 자동으로 닫히고 <code>AutoCleanup.bat</code> 파일도 스스로 삭제됩니다.</li>
-  </ol>
 
-  <h2>정리하는 것</h2>
-  <table>
-    <tr><th>열린 프로그램</th><td>모든 프로그램 종료 (보안 프로그램·Windows 필수 프로세스 제외)</td></tr>
-    <tr><th>파일</th><td>바탕화면(바로가기 제외), 다운로드, 문서, 사진, 사용자 폴더·C:\ 에 새로 만든 폴더</td></tr>
-    <tr><th>Claude Code</th><td>사용자가 만들거나 설치한 스킬, MCP, 에이전트, 플러그인, 대화 기록 (로그인 유지)</td></tr>
-    <tr><th>웹 제미나이</th><td>스킬(설치됨), Gemini 앱 활동 기록 전체 기간 (로그인 유지)</td></tr>
-    <tr><th>기타</th><td>휴지통, 최근 항목, 클립보드, 메모장 저장 안 한 탭, 스티커 메모</td></tr>
-  </table>
 
-  <h2>참고</h2>
-  <ol>
-    <li>미리보기(아무것도 바꾸지 않음): 명령 프롬프트에서 <code>AutoCleanup.bat preview</code></li>
-    <li>남겨야 할 폴더나 종료하면 안 되는 프로그램은 <code>AutoCleanup.bat</code>을 메모장으로 열어 맨 위 설정(<code>$ProtectPaths</code>, <code>$KeepProcesses</code>)에 적습니다. 저장할 때 인코딩은 <b>UTF-8</b>로 둡니다.</li>
-    <li>실행 기록: 탐색기 주소창에 <code>%LOCALAPPDATA%\ClassroomCleanup\logs</code></li>
-  </ol>
+
 
 </div>
 <script>
