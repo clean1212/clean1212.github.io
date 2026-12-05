@@ -1112,8 +1112,9 @@ return true;
 }
 function clickText(re){var c=arr(document.querySelectorAll('a, button, [role="tab"], [role="link"], [role="button"], span, div')).filter(vis).find(function(x){return x.children.length<4&&re.test(clean(x.innerText));});if(c){c.click();return true;}return false;}
 async function gotoSkills(){if(await waitFor(heads,8000)){return true;}clickText(/^(맞춤설정|맞춤 설정|personalization|customize)$/i);await sleep(3000);if(heads()){return true;}clickText(/^(스킬|skills)$/i);await sleep(3000);return !!(await waitFor(heads,5000));}
+function skillsPageShown(){return !!(textEl(/^(전체|all)\s*\(.*\)$/i)||textEl(/^(스킬|skills)$/i));}
 async function doSkills(){
-if(!(await gotoSkills())){res.note='installed-section-not-found';return;}
+if(!(await gotoSkills())){if(await waitFor(skillsPageShown,4000)){res.note='remain=0 none-installed';}else if(!/\/customize\/skills/.test(location.pathname)){res.note='remain=0 no-skills-page';}else{res.note='installed-section-not-found';}return;}
 res.dbg='found='+pickSkills().length;if(!pickSkills().length){res.dbg+=' '+skillDbg();}
 var tries={};var guard=0;
 while(guard++<100){
@@ -1125,21 +1126,31 @@ if(await deleteVia(b)){res.deleted++;}else{res.skipped++;tries[k]=99;}
 }
 res.note='remain='+pickSkills().length;
 }
+var EMPTY=/(활동이 없습니다|활동 없음|표시할 활동이 없|삭제할 활동이 없|선택된 활동이 없|no activity|nothing to delete)/i;
+function isEmpty(){return EMPTY.test(document.body.innerText);}
+function delBtn(){return btns().find(function(x){var t=clean(x.innerText).replace(/arrow_drop_down|expand_more/g,'').trim();return /^(활동 삭제|삭제|delete activity|delete)$/i.test(t);});}
+function closeBtnIn(dl){var bs=btns(dl);var w=bs.filter(function(x){return /^(닫기|확인|완료)$/.test(clean(x.innerText));});if(w.length){return w[w.length-1];}var e=bs.filter(function(x){return /^(close|ok|done)$/i.test(clean(x.innerText));});if(e.length){return e[e.length-1];}return bs.find(function(x){return /(닫기|close)/i.test(txt(x));});}
 async function doActivity(){
-var b=await waitFor(function(){return btns().find(function(x){var t=clean(x.innerText).replace(/arrow_drop_down|expand_more/g,'').trim();return /^(활동 삭제|삭제|delete activity|delete)$/i.test(t);});},10000);
+var b=await waitFor(function(){return delBtn()||(isEmpty()?'empty':null);},10000);
+if(b==='empty'){await sleep(1500);b=delBtn();if(!b){res.note='empty=yes already';return;}}
 if(!b){res.note='delete-button-not-found';return;}
 b.click();await sleep(1500);
 var all=await waitFor(function(){return arr(document.querySelectorAll('[role="menuitem"], [role="menuitemradio"], [role="option"], li, button, span, div')).filter(vis).find(function(x){return x.children.length<3&&/^(전체\s*기간|all\s*time)$/i.test(clean(x.innerText));});},5000);
 if(!all){res.note='all-time-not-found';closeMenus();return;}
 all.click();await sleep(2000);
 for(var i=0;i<4;i++){
-var c=await waitFor(function(){var dl=dialogs();for(var j=0;j<dl.length;j++){var bs=btns(dl[j]).filter(function(x){return !CANCEL.test(clean(x.innerText));});var p=bs.find(function(x){return DEL.test(txt(x));})||bs.find(function(x){return /^(다음|next|확인|ok|알겠습니다|got it)$/i.test(clean(x.innerText));});if(p){return p;}}return null;},5000);
+var dl=await waitFor(function(){var d=dialogs();return d.length?d:null;},5000);
+if(!dl){break;}
+var emptyDlg=dl.find(function(d){return EMPTY.test(d.innerText||'');});
+if(emptyDlg){var cb=closeBtnIn(emptyDlg);if(cb){cb.click();}else{closeMenus();}await sleep(1000);res.note='empty=yes nothing-to-delete';return;}
+var c=null;
+for(var j=0;j<dl.length&&!c;j++){var bs=btns(dl[j]).filter(function(x){return !CANCEL.test(clean(x.innerText));});c=bs.find(function(x){return DEL.test(txt(x));})||bs.find(function(x){return /^(다음|next|확인|ok|알겠습니다|got it)$/i.test(clean(x.innerText));})||null;}
 if(!c){break;}
 c.click();res.deleted++;await sleep(2500);
 }
 if(res.deleted===0){res.note='confirm-not-found';return;}
 await sleep(2000);
-res.note=/(활동이 없습니다|활동 없음|표시할 활동이 없|no activity)/i.test(document.body.innerText)?'empty=yes':'empty=unknown';
+res.note=isEmpty()?'empty=yes':'empty=unknown';
 }
 title('RUNNING '+MODE);
 try{
@@ -1186,7 +1197,14 @@ public static class GmInput {
             if (!IsWindowVisible(h)) return true;
             StringBuilder sb = new StringBuilder(512);
             GetWindowText(h, sb, 512);
-            if (sb.ToString().IndexOf(part, StringComparison.OrdinalIgnoreCase) >= 0) { found = h; return false; }
+            if (sb.ToString().IndexOf(part, StringComparison.OrdinalIgnoreCase) >= 0) {
+                // 크롬 프로그램의 창만 대상으로 함 (제목에 Gemini 가 들어간 터미널/폴더/문서 창 등은 무시)
+                uint wpid; GetWindowThreadProcessId(h, out wpid);
+                string pname = "";
+                try { pname = System.Diagnostics.Process.GetProcessById((int)wpid).ProcessName; } catch { }
+                if (!pname.Equals("chrome", StringComparison.OrdinalIgnoreCase)) return true;
+                found = h; return false;
+            }
             return true;
         }, IntPtr.Zero);
         return found;
@@ -1205,7 +1223,15 @@ public static class GmInput {
         BringWindowToTop(h);
         bool r = SetForegroundWindow(h);
         if (att) AttachThreadInput(me, ft, false);
-        return r;
+        // [해결책 2] Alt 키 기법: 아직 맨 앞이 아니면 Alt 를 누른 상태에서 다시 시도 (최대 3번)
+        for (int i = 0; i < 3 && GetForegroundWindow() != h; i++) {
+            keybd_event(0x12, 0, 0, UIntPtr.Zero);          // Alt 누름
+            BringWindowToTop(h);
+            SetForegroundWindow(h);
+            keybd_event(0x12, 0, 2, UIntPtr.Zero);          // Alt 뗌
+            Thread.Sleep(300);
+        }
+        return r || GetForegroundWindow() == h;
     }
     public static void Key(byte vk) { keybd_event(vk, 0, 0, UIntPtr.Zero); Thread.Sleep(20); keybd_event(vk, 0, 2, UIntPtr.Zero); Thread.Sleep(20); }
     public static void Combo(byte[] mods, byte vk) {
@@ -1543,17 +1569,37 @@ New-Item -ItemType Directory -Force -Path $BackupDir | Out-Null
 
 $ok = 0; $fail = 0
 
-# 4-0) 웹 제미나이 정리 (크롬이 켜져 있어야 하므로 프로그램 종료 전에)
+# 4-0) 웹 제미나이 정리 (맨 먼저. 크롬이 켜져 있는 상태에서 진행 -> 다음 단계에서 크롬도 닫힘)
 if ($GeminiCleanup) {
     Write-Log '웹 제미나이 정리 중...' 'TITLE'
-    foreach ($g in (Invoke-GeminiCleanup)) {
-        if ($g.Ok) { Write-Log ('완료: [제미나이] {0} -> {1}' -f $g.Label, $g.Message) 'OK'; $ok++ }
-        else { Write-Log ('실패: [제미나이] {0} -> {1}' -f $g.Label, $g.Message) 'ERROR'; $fail++ }
+    # 이 창을 최소화해서 크롬이 맨 앞으로 올 수 있게 함 (끝나면 다시 띄움)
+    if (-not ('GtConsole' -as [type])) {
+        Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class GtConsole {
+    [DllImport("kernel32.dll")] public static extern IntPtr GetConsoleWindow();
+    [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n);
+    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+}
+'@
     }
-    Write-Host ''
+    $con = [GtConsole]::GetConsoleWindow()
+    Write-Log '이 창을 잠시 최소화합니다. 끝나면 다시 나타납니다.'
+    Start-Sleep -Seconds 2
+    if ($con -ne [IntPtr]::Zero) { [void][GtConsole]::ShowWindow($con, 6) }   # 6 = 최소화
+    Start-Sleep -Milliseconds 800
+    try {
+        foreach ($g in (Invoke-GeminiCleanup)) {
+            if ($g.Ok) { Write-Log ('완료: [제미나이] {0} -> {1}' -f $g.Label, $g.Message) 'OK'; $ok++ }
+            else { Write-Log ('실패: [제미나이] {0} -> {1}' -f $g.Label, $g.Message) 'ERROR'; $fail++ }
+        }
+    } finally {
+        if ($con -ne [IntPtr]::Zero) { [void][GtConsole]::ShowWindow($con, 9); [void][GtConsole]::SetForegroundWindow($con) }   # 9 = 다시 띄우기
+    }
 }
 
-# 4-1) 열린 프로그램 종료 (파일 잠금 해제). 제미나이 정리 중 새로 열린 크롬도 포함되도록 다시 검사
+# 4-1) 열린 프로그램 종료 (파일 잠금 해제). 제미나이 정리에 쓴 크롬도 여기서 함께 닫힘
 $procActions = @(Get-ProcessActions)
 if ($procActions.Count -gt 0) {
     Write-Log '열린 프로그램을 종료하는 중...' 'TITLE'
@@ -1565,7 +1611,7 @@ if ($procActions.Count -gt 0) {
 }
 
 # 4-2) 파일/설정 정리
-foreach ($a in ($actions | Where-Object { $ProcessKinds -notcontains $_.Kind } | Sort-Object @{ Expression = { Get-ActionOrder $_ } })) {
+foreach ($a in ($actions | Where-Object { ($ProcessKinds -notcontains $_.Kind) -and ($_.Kind -ne 'ClearClipboard') } | Sort-Object @{ Expression = { Get-ActionOrder $_ } })) {
     try {
         if ($a.Kind -in @('EmptyRecycleBin', 'ClearRecent', 'ClearClipboard')) { Invoke-FilesAction -Action $a }
         else { Invoke-CleanupAction -Action $a -BackupDir $BackupDir }
@@ -1575,6 +1621,12 @@ foreach ($a in ($actions | Where-Object { $ProcessKinds -notcontains $_.Kind } |
         Write-Log ('실패: {0} {1} -> {2}' -f $kindLabel[$a.Kind], $a.Path, $_.Exception.Message) 'ERROR'
         $fail++
     }
+}
+
+# 4-3) 클립보드 비우기 (제미나이 정리 때 쓴 클립보드 기록까지 지우도록 맨 마지막에)
+foreach ($a in @($actions | Where-Object { $_.Kind -eq 'ClearClipboard' })) {
+    try { Invoke-FilesAction -Action $a; Write-Log ('완료: {0} {1}' -f $kindLabel[$a.Kind], $a.Path) 'OK'; $ok++ }
+    catch { Write-Log ('실패: {0} {1} -> {2}' -f $kindLabel[$a.Kind], $a.Path, $_.Exception.Message) 'ERROR'; $fail++ }
 }
 
 # ---- 5) 검증 (다시 검색해서 남은 것이 있는지 확인)
